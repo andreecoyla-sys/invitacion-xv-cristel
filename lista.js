@@ -9,18 +9,6 @@ const loginError = document.getElementById('loginError');
 const togglePass = document.getElementById('togglePass');
 const adminPassword = document.getElementById('adminPassword');
 
-// Elementos del modal (Agregar / Editar)
-const modalAgregar = document.getElementById('modalAgregar');
-const modalTitle = modalAgregar.querySelector('.modal-title');
-const modalSub = modalAgregar.querySelector('.modal-sub');
-const btnAbrirAgregar = document.getElementById('btnAbrirAgregar');
-const btnCerrarAgregar = document.getElementById('btnCerrarAgregar');
-const formAgregarInvitado = document.getElementById('formAgregarInvitado');
-const radiosNuevoTipo = document.querySelectorAll('input[name="nuevoTipo"]');
-const grupoNuevoColegio = document.getElementById('grupoNuevoColegio');
-const inputNuevoColegio = document.getElementById('nuevoColegio');
-const btnGuardarInvitado = document.getElementById('btnGuardarInvitado');
-
 const SVG_EYE_OPEN = `
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -33,14 +21,7 @@ const SVG_EYE_CLOSED = `
     <line x1="1" y1="1" x2="23" y2="23"></line>
   </svg>`;
 
-const SVG_PENCIL = `
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-  </svg>`;
-
 let listaGlobal = [];
-let idEditando = null;
 
 // Lista completa de opciones para el desplegable
 const OPCIONES_COLEGIO = [
@@ -111,145 +92,6 @@ togglePass.addEventListener('click', () => {
   const esOculta = adminPassword.type === 'password';
   adminPassword.type = esOculta ? 'text' : 'password';
   togglePass.innerHTML = esOculta ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-});
-
-// ================= MODAL AGREGAR / EDITAR INVITADO =================
-btnAbrirAgregar.addEventListener('click', () => {
-  idEditando = null;
-  modalTitle.textContent = 'Agregar Invitado';
-  modalSub.textContent = 'REGISTRO MANUAL • PANEL VIP';
-  btnGuardarInvitado.textContent = 'GUARDAR EN LISTA';
-
-  formAgregarInvitado.reset();
-  grupoNuevoColegio.style.display = 'block';
-  inputNuevoColegio.required = true;
-  modalAgregar.classList.add('active');
-});
-
-function abrirModalEditar(id) {
-  const invitado = listaGlobal.find(i => i.id === id);
-  if (!invitado) return;
-
-  idEditando = id;
-  modalTitle.textContent = 'Editar Invitado';
-  modalSub.textContent = 'MODIFICAR DATOS • PANEL VIP';
-  btnGuardarInvitado.textContent = 'GUARDAR CAMBIOS';
-
-  document.getElementById('nuevoNombre').value = invitado.nombre_completo || '';
-
-  const noEstaEnColegio = normalizarTexto(invitado.colegio) === 'no estoy en el colegio';
-
-  if (noEstaEnColegio) {
-    document.querySelector('input[name="nuevoTipo"][value="no_colegio"]').checked = true;
-    grupoNuevoColegio.style.display = 'none';
-    inputNuevoColegio.required = false;
-    inputNuevoColegio.value = '';
-  } else {
-    document.querySelector('input[name="nuevoTipo"][value="colegio"]').checked = true;
-    grupoNuevoColegio.style.display = 'block';
-    inputNuevoColegio.required = true;
-    inputNuevoColegio.value = invitado.colegio || '';
-  }
-
-  modalAgregar.classList.add('active');
-}
-
-btnCerrarAgregar.addEventListener('click', () => {
-  modalAgregar.classList.remove('active');
-  idEditando = null;
-});
-
-modalAgregar.addEventListener('click', (e) => {
-  if (e.target === modalAgregar) {
-    modalAgregar.classList.remove('active');
-    idEditando = null;
-  }
-});
-
-radiosNuevoTipo.forEach(radio => {
-  radio.addEventListener('change', () => {
-    if (radio.value === 'colegio' && radio.checked) {
-      grupoNuevoColegio.style.display = 'block';
-      inputNuevoColegio.required = true;
-    } else if (radio.value === 'no_colegio' && radio.checked) {
-      grupoNuevoColegio.style.display = 'none';
-      inputNuevoColegio.required = false;
-      inputNuevoColegio.value = '';
-    }
-  });
-});
-
-formAgregarInvitado.addEventListener('submit', async (e) => {
-  e.preventDefault();
-
-  const nombre = document.getElementById('nuevoNombre').value.trim();
-  const tipo = document.querySelector('input[name="nuevoTipo"]:checked').value;
-  const colegioFinal = tipo === 'colegio'
-    ? inputNuevoColegio.value.trim()
-    : 'No estoy en el colegio';
-
-  btnGuardarInvitado.disabled = true;
-  btnGuardarInvitado.textContent = 'GUARDANDO...';
-
-  if (idEditando !== null) {
-    const { error } = await db
-      .from('invitados')
-      .update({
-        nombre_completo: nombre,
-        colegio: colegioFinal
-      })
-      .eq('id', idEditando);
-
-    btnGuardarInvitado.disabled = false;
-    btnGuardarInvitado.textContent = 'GUARDAR CAMBIOS';
-
-    if (error) {
-      alert('Error al actualizar los datos en Supabase.');
-      console.error(error);
-      return;
-    }
-
-    const item = listaGlobal.find(i => i.id === idEditando);
-    if (item) {
-      item.nombre_completo = nombre;
-      item.colegio = colegioFinal;
-    }
-
-    actualizarOpcionesDesplegable();
-    filtrar();
-    idEditando = null;
-    modalAgregar.classList.remove('active');
-    return;
-  }
-
-  const { data, error } = await db
-    .from('invitados')
-    .insert([{
-      nombre_completo: nombre,
-      colegio: colegioFinal,
-      asistio: false
-    }])
-    .select();
-
-  btnGuardarInvitado.disabled = false;
-  btnGuardarInvitado.textContent = 'GUARDAR EN LISTA';
-
-  if (error) {
-    alert('Error al guardar el invitado en Supabase.');
-    console.error(error);
-    return;
-  }
-
-  if (data && data.length > 0) {
-    listaGlobal.unshift(data[0]);
-    actualizarContadores();
-    actualizarOpcionesDesplegable();
-    filtrar();
-  } else {
-    cargarInvitados();
-  }
-
-  modalAgregar.classList.remove('active');
 });
 
 // ================= SESIÓN Y LISTA =================
@@ -367,17 +209,7 @@ function renderizarTabla(datos) {
     return `
       <tr>
         <td>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button
-              type="button"
-              onclick="abrirModalEditar(${inv.id})"
-              title="Editar invitado"
-              style="background:none; border:none; color:#d4af73; cursor:pointer; padding:2px; display:inline-flex; align-items:center;"
-            >
-              ${SVG_PENCIL}
-            </button>
-            <strong>${nombreSeguro}</strong>
-          </div>
+          <strong>${nombreSeguro}</strong>
         </td>
         <td>${colegioSeguro}</td>
         <td>
